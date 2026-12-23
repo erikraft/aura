@@ -1082,6 +1082,13 @@ p {
   transform: translateY(0);
 }
 
+.page-privacy .reveal,
+.page-terms .reveal,
+.legal-card.reveal {
+  opacity: 1;
+  transform: none;
+}
+
 /* ============================================================
    Brand Guidelines Page Styles (brand.html)
    ============================================================ */
