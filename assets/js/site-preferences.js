@@ -332,7 +332,9 @@
     const link = document.createElement("button");
     link.type = "button";
     link.className = "ek-cookie-settings-link";
-
+    const label = document.createElement("span");
+    label.className = "ek-cookie-settings-text";
+    label.textContent = t().footer;
     link.append(label);
     link.addEventListener("click", openPreferences);
     footer.append(link);
