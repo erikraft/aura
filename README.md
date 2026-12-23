@@ -1,27 +1,24 @@
-# AURA — Matemática em forma de som
+# AURA — ErikrafT
 
-Experimento sonoro de ErikrafT: composição generativa criada por seis expressões matemáticas e sintetizada diretamente no navegador.
-
-Não há arquivo de música pré-gravado. O projeto não carrega MP3, OGG ou WAV. A Web Audio API gera o sinal em tempo real e o canvas visualiza o sinal analisado pelo navegador.
+Static mathematical-sound experiment for GitHub Pages.
 
 ## GitHub Pages
-Site estático, sem build, Node, servidor ou backend. Em Settings → Pages, publique a partir da branch main e pasta raiz (/). Configure domínio e DNS separadamente caso use domínio próprio.
+Publish the repository root from `main` in Settings → Pages. The existing `CNAME` identifies `aura.erikraft.com`. No build step, Vercel function, server or backend is required.
 
-## Estrutura
-- index.html: player, visualização, apresentação e equações.
-- assets/js/audio.js: síntese procedural e mapeamento matemático.
-- assets/js/site.js: controles, canvas e consentimento local.
-- assets/js/i18n.js: português e inglês.
-- privacy.html e terms.html: informações legais.
-- assets/css/style.css: identidade visual responsiva.
+## Clean URLs
+- Home: `/`
+- Privacy: `/privacy/`
+- Terms: `/terms/`
+- English home: `/en/`
+- English privacy: `/en/privacy/`
+- English terms: `/en/terms/`
 
-## Interpretação matemática
-A imagem de referência não define os valores das tabelas K, M, L e d nem todas as escalas e variáveis temporais. Não é possível recuperar uma única música exata apenas a partir da imagem. Por isso, audio.js define tabelas determinísticas e normalizações explícitas. O resultado é uma interpretação musical reproduzível das expressões, não uma transcrição de uma partitura completamente especificada.
+Legal pages use folder `index.html` files, which GitHub Pages serves without an `.html` suffix. Legacy `.html` pages redirect to the clean URLs.
 
-## Áudio
-A reprodução começa após interação do usuário, conforme políticas de autoplay. O botão alterna play/pause e o volume é ajustável. O gráfico lê o AnalyserNode em tempo real. A implementação usa ScriptProcessorNode por compatibilidade; uma migração futura para AudioWorklet pode reduzir latência.
+## Audio
+No MP3, OGG or WAV file is downloaded or streamed. The browser synthesizes notes with the Web Audio API and visualizes the actual output. The reference omits the K/M/L/d lookup values, k index, complete definitions of u/v/w and a unique curve-to-pitch mapping. The code documents deterministic musical interpretation choices, not an exact recovery of a unique source score.
 
-## AdSense e privacidade
-O script do Google AdSense usa publisher ID ca-pub-1477028759874372, igual ao site de referência. O aviso de cookies atual grava a escolha localmente; antes de veicular anúncios personalizados, configure uma CMP certificada pelo Google quando exigida e revise os requisitos legais aplicáveis.
+## Consent and ads
+The cookie UI reuses the main ErikrafT site CSS and `ek-pixel-switch`. It contains essential storage and Google AdSense only—no Analytics category or provider. AdSense is preselected in the dialog but is not loaded until the visitor explicitly accepts or saves the enabled choice. Configure a Google-certified CMP where required by Google.
 
-Projeto de ErikrafT · https://www.erikraft.com
+The design CSS, cookie CSS, favicon, logo, language flags, cookie icon and font are reused from `erikraft/site`.
