@@ -20,7 +20,7 @@
     }
   };
   const dictionaryCache = new Map();
-  const textSelector = "h1,h2,h3,h4,p,button,a,label,li,small,summary,dt,dd,legend,th,td,caption,textarea,option,strong,.minecraft-server-kicker";
+  const textSelector = "h1,h2,h3,h4,p,button,a,label,li,small,summary,dt,dd,legend,th,td,caption,textarea,option,strong,.minecraft-server-kicker, .player-head span, .scroll span, .section-label";
   const translationExcludedSelector = ".lang-switcher,.nav-tech-link,.footer-column,.ek-cookie-banner,.ek-cookie-overlay,.ek-cookie-settings-link,[data-no-i18n]";
   let displayedLocale = null;
 
@@ -259,10 +259,10 @@
   }
 
   function addFooterColumns(locale) {
- const shell=document.querySelector(".site-footer .footer-shell");if(!shell||shell.querySelector(".footer-column"))return;
+ const shell=document.querySelector(".site-footer .footer-shell");if(!shell)return;
  const prefix=locale==="en"?"/en/":"/br/";
  const groups=[[[locale==="en"?"Listen":"Ouvir",prefix+"#experiencia"],[locale==="en"?"Equations":"Equações",prefix+"#equacoes"],[locale==="en"?"About":"Sobre",prefix+"#sobre"]],[[locale==="en"?"Privacy Policy":"Política de Privacidade",prefix+"privacy/"],[locale==="en"?"Terms of Use":"Termos de Uso",prefix+"terms/"]],[["Website","https://www.erikraft.com/"],["GitHub","https://github.com/erikraft/aura"],["YouTube","https://www.youtube.com/@ErikrafT"]]];
- groups.forEach((items,i)=>{const nav=document.createElement("nav");nav.className="footer-column";nav.setAttribute("aria-label",languageLabels[locale].footer[i]);const h=document.createElement("h2");h.textContent=languageLabels[locale].footer[i];nav.append(h);items.forEach(([label,href])=>{const a=document.createElement("a");a.href=href;a.textContent=label;if(href.startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}nav.append(a);});shell.append(nav);});
+ groups.forEach((items,i)=>{let nav=shell.querySelectorAll(".footer-column")[i];if(!nav){nav=document.createElement("nav");nav.className="footer-column";shell.append(nav);}nav.setAttribute("aria-label",languageLabels[locale].footer[i]);let h=nav.querySelector("h2");if(!h){h=document.createElement("h2");nav.append(h);}h.textContent=languageLabels[locale].footer[i];nav.querySelectorAll("a").forEach((a,j)=>{const item=items[j];if(!item)return;a.textContent=item[0];a.href=item[1];if(item[1].startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}else{a.removeAttribute("target");a.removeAttribute("rel");}});items.slice(nav.querySelectorAll("a").length).forEach(([label,href])=>{const a=document.createElement("a");a.href=href;a.textContent=label;if(href.startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}nav.append(a);});});
 }
 
   function updateSharedLabels(locale) {
@@ -281,7 +281,9 @@
     addFooterColumns(locale);
   }
 
+  let selectionGeneration=0;
   async function applyLanguage(locale, preference = locale) {
+    const generation=++selectionGeneration;
     annotateDocument(document);
     const currentElements = [...document.querySelectorAll("[data-i18n]")].filter((element) => !isTranslationExcluded(element));
 
@@ -290,6 +292,7 @@
       const hasCompleteInlineTranslations = currentElements.length > 0
         && [...currentElements].every((element) => element.hasAttribute(localeAttribute));
       const dictionary = hasCompleteInlineTranslations ? null : await getDictionary(locale);
+      if(generation!==selectionGeneration)return;
       currentElements.forEach((element) => {
         const translation = element.getAttribute(localeAttribute) ?? dictionary?.text.get(element.dataset.i18n);
         if (translation !== undefined) element.innerHTML = translation;
@@ -330,7 +333,7 @@
       }
       displayedLocale = locale;
     }
-
+    if(generation!==selectionGeneration)return;
     document.documentElement.lang = languageLabels[locale].locale;
     window.ErikrafTCookieConsent?.refreshLanguage?.();
     buildLanguageDropdowns();
@@ -345,6 +348,7 @@
     setSelectedOption(locale, preference);
     if (typeof window.refreshAllCounters === "function") window.refreshAllCounters();
     if (typeof window.refreshTimelineLanguage === "function") window.refreshTimelineLanguage();
+    const playerButton=document.querySelector("#play-button, .play-button, [data-audio-play]");if(playerButton){const playing=!!window.AuraAudio?.playing;playerButton.innerHTML=playing?'<i class="fa-solid fa-pause" aria-hidden="true"></i>':'<i class="fa-solid fa-play" aria-hidden="true"></i>';playerButton.setAttribute("aria-label",playing?(locale==="en"?"Pause audio":"Pausar áudio"):(locale==="en"?"Play audio":"Reproduzir áudio"));}const audioStatus=document.querySelector("#audio-status");if(audioStatus){const playing=!!window.AuraAudio?.playing;audioStatus.textContent=playing?(locale==="en"?"Playing":"Reproduzindo"):(locale==="en"?"Paused":"Pausado");}
   }
 
   async function initialize() {
@@ -354,6 +358,7 @@
     let preference = null;
     try {
       preference = window.localStorage.getItem("erikraft_lang");
+      if(!preference){const legacy=window.localStorage.getItem("aura-language");if(["pt","en","auto"].includes(legacy)){preference=legacy==="pt"?"br":legacy;window.localStorage.setItem("erikraft_lang",preference);}}
     } catch (error) {
       console.error("Could not read the saved language preference.", error);
     }
@@ -368,6 +373,7 @@
         event.preventDefault();
         const selected = option.dataset.lang;
         const target = await resolvePreference(selected);
+        const generation=++selectionGeneration;
         document.cookie = "erikraft_lang=; path=/; max-age=0; SameSite=Lax";
         try {
           window.localStorage.setItem("erikraft_lang", selected);
@@ -375,7 +381,7 @@
           console.error("Could not save the language preference.", error);
         }
         try {
-          await applyLanguage(target, selected);
+          if(generation===selectionGeneration)await applyLanguage(target, selected);
         } catch (error) {
           console.error("Could not apply the selected language without navigating.", error);
         }
