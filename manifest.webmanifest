@@ -1,0 +1,16 @@
+{
+  "name": "AURA — ErikrafT",
+  "short_name": "AURA",
+  "description": "Mathematical sound experiment by ErikrafT.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a090b",
+  "theme_color": "#867d6c",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}
