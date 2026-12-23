@@ -20,7 +20,7 @@
     }
   };
   const dictionaryCache = new Map();
-  const textSelector = "h1,h2,h3,h4,p,button,a,label,li,small,summary,dt,dd,legend,th,td,caption,textarea,option,strong,.minecraft-server-kicker, .player-head span, .scroll span, .section-label";
+  const textSelector = "h1,h2,h3,h4,p,button,a,label,li,small,summary,dt,dd,legend,th,td,caption,textarea,option,strong,.minecraft-server-kicker, .aura-scroll-hint span, .aura-player-head > span:first-child, .section-label";
   const translationExcludedSelector = ".lang-switcher,.nav-tech-link,.footer-column,.ek-cookie-banner,.ek-cookie-overlay,.ek-cookie-settings-link,[data-no-i18n]";
   let displayedLocale = null;
 
@@ -348,7 +348,7 @@
     setSelectedOption(locale, preference);
     if (typeof window.refreshAllCounters === "function") window.refreshAllCounters();
     if (typeof window.refreshTimelineLanguage === "function") window.refreshTimelineLanguage();
-    const playerButton=document.querySelector("#play-button, .play-button, [data-audio-play]");if(playerButton){const playing=!!window.AuraAudio?.playing;playerButton.innerHTML=playing?'<i class="fa-solid fa-pause" aria-hidden="true"></i>':'<i class="fa-solid fa-play" aria-hidden="true"></i>';playerButton.setAttribute("aria-label",playing?(locale==="en"?"Pause audio":"Pausar áudio"):(locale==="en"?"Play audio":"Reproduzir áudio"));}const audioStatus=document.querySelector("#audio-status");if(audioStatus){const playing=!!window.AuraAudio?.playing;audioStatus.textContent=playing?(locale==="en"?"Playing":"Reproduzindo"):(locale==="en"?"Paused":"Pausado");}
+    const playerButton=document.querySelector("#audio-play");if(playerButton){const playing=!!window.AuraAudio?.playing;const icon=playerButton.querySelector("#audio-play-icon");const label=playerButton.querySelector("span");if(icon)icon.className=playing?"fa-solid fa-pause":"fa-solid fa-play";if(label)label.textContent=playing?(locale==="en"?"Pause":"Pausar"):(locale==="en"?"Play":"Reproduzir");playerButton.setAttribute("aria-label",playing?(locale==="en"?"Pause audio":"Pausar áudio"):(locale==="en"?"Play audio":"Reproduzir áudio"));}const audioStatus=document.querySelector("#audio-status");if(audioStatus){const playing=!!window.AuraAudio?.playing;audioStatus.textContent=playing?(locale==="en"?"● PLAYING":"● REPRODUZINDO"):(locale==="en"?"● READY":"● PRONTO");}
   }
 
   async function initialize() {
