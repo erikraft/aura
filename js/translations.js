@@ -260,8 +260,8 @@
 
   function addFooterColumns(locale) {
  const shell=document.querySelector(".site-footer .footer-shell");if(!shell)return;
- const prefix=locale==="en"?"/en/":"/br/";
- const groups=[[[locale==="en"?"Listen":"Ouvir",prefix+"#experiencia"],[locale==="en"?"Equations":"Equações",prefix+"#equacoes"],[locale==="en"?"About":"Sobre",prefix+"#sobre"]],[[locale==="en"?"Privacy Policy":"Política de Privacidade",prefix+"privacy/"],[locale==="en"?"Terms of Use":"Termos de Uso",prefix+"terms/"]],[["Website","https://www.erikraft.com/"],["GitHub","https://github.com/erikraft/aura"],["YouTube","https://www.youtube.com/@ErikrafT"]]];
+ const homePath=location.pathname==="/"||location.pathname==="/index.html"||location.pathname==="/br/"||location.pathname==="/en/";const prefix=locale==="en"?"/en/":"/br/";const homeLink=homePath?"":prefix;
+ const groups=[[[locale==="en"?"Listen":"Ouvir",homeLink+"#experiencia"],[locale==="en"?"Equations":"Equações",homeLink+"#equacoes"],[locale==="en"?"About":"Sobre",homeLink+"#sobre"]],[[locale==="en"?"Privacy Policy":"Política de Privacidade",prefix+"privacy/"],[locale==="en"?"Terms of Use":"Termos de Uso",prefix+"terms/"]],[["Website","https://www.erikraft.com/"],["GitHub","https://github.com/erikraft/aura"],["YouTube","https://www.youtube.com/@ErikrafT"]]];
  groups.forEach((items,i)=>{let nav=shell.querySelectorAll(".footer-column")[i];if(!nav){nav=document.createElement("nav");nav.className="footer-column";shell.append(nav);}nav.setAttribute("aria-label",languageLabels[locale].footer[i]);let h=nav.querySelector("h2");if(!h){h=document.createElement("h2");nav.append(h);}h.textContent=languageLabels[locale].footer[i];nav.querySelectorAll("a").forEach((a,j)=>{const item=items[j];if(!item)return;a.textContent=item[0];a.href=item[1];if(item[1].startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}else{a.removeAttribute("target");a.removeAttribute("rel");}});items.slice(nav.querySelectorAll("a").length).forEach(([label,href])=>{const a=document.createElement("a");a.href=href;a.textContent=label;if(href.startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}nav.append(a);});});
 }
 
