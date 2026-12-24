@@ -21,7 +21,11 @@
     <nav class="site-nav" id="site-nav">
       <a href="/br/">Início</a><a href="/br/#equacoes">Equações</a><a href="/br/#sobre">Sobre</a>
       <a class="nav-cta" href="https://www.erikraft.com" target="_blank" rel="noopener noreferrer">ErikrafT.com</a>
-      <div class="lang-switcher"><button class="lang-trigger" type="button" aria-expanded="false"><span>PT</span><i class="fa-solid fa-chevron-down"></i></button><div class="lang-dropdown"><button type="button" data-lang="auto">Auto</button><button type="button" data-lang="br">Português</button><button type="button" data-lang="en">English</button></div></div>
+      <div class="lang-switcher" aria-label="Seletor de idioma">
+  <button type="button" class="lang-btn" data-lang="br" title="Português do Brasil" aria-label="Português do Brasil"><img src="/assets/img/brazil_flag.svg" alt="" class="lang-flag-img"> PT</button>
+  <button type="button" class="lang-btn" data-lang="en" title="English" aria-label="English"><img src="/assets/img/english_language_flag.svg" alt="" class="lang-flag-img"> EN</button>
+  <button type="button" class="lang-btn" data-lang="auto" title="Automático" aria-label="Automático"><i class="fa-solid fa-earth-americas lang-option-icon" aria-hidden="true"></i> Auto</button>
+</div>
     </nav>
   </div></header>
   <main id="top">
@@ -103,7 +107,7 @@
           <li>A reconstrução foi descrita como muito próxima no espectro, com correlações de 0,97, 0,97 e 0,92 nos três trechos analisados. Correlação espectral não prova timbre idêntico.</li>
           <li>As prévias isoladas de 1/7 a 6/7 não foram comparadas; a avaliação mencionada refere-se ao trecho completo.</li>
         </ul>
-        <div class="aura-method-note"><strong>Diferença em relação ao player atual do AURA:</strong> o player da página inicial está configurado para 84 BPM e sintetiza notas com osciladores Web Audio dos tipos <code>triangle</code> e <code>sine</code>. A reconstrução descrita nesta página usa 90 BPM e dente de serra com polyBLEP em Python. São implementações distintas; não se deve atribuir ao player atual os parâmetros da reconstrução.</div>
+        <div class="aura-method-note"><strong>Motor de áudio atual do AURA:</strong> o player executa no navegador a reconstrução de referência a 90 BPM e 44,1 kHz. Ele renderiza intro, três vozes de acorde (fundamental, quinta e oitava), melodia, baixo/808, impactos e percussão. Cada camada usa dente de serra com correção polyBLEP e envelope anti-clique de 90 amostras; a mixagem aplica os pesos do roteiro, saturação tanh e normalização de pico. O código Python é a referência da mesma reconstrução, enquanto a página usa a tradução JavaScript para gerar e visualizar o áudio localmente. Isso continua sendo uma reconstrução, não uma cópia bit a bit: volumes e saturação foram estimados, e correlação espectral não prova timbre idêntico.</div>
       </article>
 
       <article class="aura-method-block">

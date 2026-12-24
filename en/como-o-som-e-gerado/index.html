@@ -21,7 +21,11 @@
     <nav class="site-nav" id="site-nav">
       <a href="/en/">Home</a><a href="/en/#equacoes">Equations</a><a href="/en/#sobre">About</a>
       <a class="nav-cta" href="https://www.erikraft.com" target="_blank" rel="noopener noreferrer">ErikrafT.com</a>
-      <div class="lang-switcher"><button class="lang-trigger" type="button" aria-expanded="false"><span>EN</span><i class="fa-solid fa-chevron-down"></i></button><div class="lang-dropdown"><button type="button" data-lang="auto">Automatic</button><button type="button" data-lang="br">Português</button><button type="button" data-lang="en">English</button></div></div>
+      <div class="lang-switcher" aria-label="Seletor de idioma">
+  <button type="button" class="lang-btn" data-lang="br" title="Português do Brasil" aria-label="Português do Brasil"><img src="/assets/img/brazil_flag.svg" alt="" class="lang-flag-img"> PT</button>
+  <button type="button" class="lang-btn" data-lang="en" title="English" aria-label="English"><img src="/assets/img/english_language_flag.svg" alt="" class="lang-flag-img"> EN</button>
+  <button type="button" class="lang-btn" data-lang="auto" title="Automático" aria-label="Automático"><i class="fa-solid fa-earth-americas lang-option-icon" aria-hidden="true"></i> Auto</button>
+</div>
     </nav>
   </div></header>
   <main id="top">
@@ -103,7 +107,7 @@
           <li>The reconstruction was described as spectrally very close, with correlations of 0.97, 0.97 and 0.92 in the three analyzed sections. Spectral correlation does not prove identical timbre.</li>
           <li>The isolated previews from 1/7 to 6/7 were not compared; the stated evaluation refers to the complete passage.</li>
         </ul>
-        <div class="aura-method-note"><strong>Difference from the current AURA player:</strong> the home-page player is configured for 84 BPM and synthesizes notes with Web Audio <code>triangle</code> and <code>sine</code> oscillators. The reconstruction on this page uses 90 BPM and a polyBLEP sawtooth renderer in Python. These are different implementations; the reconstruction's parameters should not be attributed to the current player.</div>
+        <div class="aura-method-note"><strong>Current AURA audio engine:</strong> the player now executes the reference reconstruction in the browser at 90 BPM and 44.1 kHz. It renders the intro, three chord voices (root, fifth and octave), melody, bass/808, impacts and percussion. Each layer uses a polyBLEP-corrected sawtooth and a 90-sample anti-click envelope; the mix applies the reference weights, tanh saturation and peak normalization. The Python file is the reference implementation of the same reconstruction, while the page runs its JavaScript translation so audio stays local and can be visualized. This remains a reconstruction, not a bit-for-bit copy: gain and saturation values are estimates, and spectral correlation does not prove identical timbre.</div>
       </article>
 
       <article class="aura-method-block">

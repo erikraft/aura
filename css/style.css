@@ -5184,3 +5184,86 @@ button.button {
 .erikraft-ad-container[hidden] {
   display: none !important;
 }
+
+
+/* Language selector matches the visible PT / EN / Auto control on erikraft.com. */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(17, 16, 19, 0.8);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.25rem;
+  margin-left: 0.5rem;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--transition);
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.lang-flag-img {
+  width: 18px;
+  height: 12px;
+  object-fit: cover;
+  border-radius: 2px;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.lang-option-icon {
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+  color: currentColor;
+  font-size: 0.8rem;
+}
+
+.lang-btn:hover,
+.lang-btn:focus-visible,
+.lang-btn.active {
+  background: var(--accent-dim);
+  color: var(--text);
+  border-color: rgba(134, 125, 108, 0.3);
+}
+
+.lang-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lang-btn[aria-pressed="true"] {
+  color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .site-nav .lang-switcher {
+    margin-left: 0;
+    margin-top: 1rem;
+    padding: 0.35rem 0.5rem;
+    width: auto;
+  }
+
+  .site-nav .lang-btn {
+    font-size: 0.85rem;
+    padding: 0.55rem 0.9rem;
+    min-height: 44px;
+  }
+}
+
+/* The renderer's initial pass is intentionally visible to the user. */
+#audio-status.is-preparing {
+  color: #d1a56d;
+}
