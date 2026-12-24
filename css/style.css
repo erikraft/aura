@@ -5186,41 +5186,40 @@ button.button {
 }
 
 
-/* AURA language selector — same visible three-option control as erikraft.com. */
+/* Language selector matches the visible PT / EN / Auto control on erikraft.com. */
 .lang-switcher {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-left: 0.5rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
   background: rgba(17, 16, 19, 0.8);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.25rem;
+  margin-left: 0.5rem;
 }
 
 .lang-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 0.4rem;
-  min-height: 32px;
   padding: 0.3rem 0.65rem;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
+  border-radius: 999px;
   font-family: var(--mono);
   font-size: 0.75rem;
-  line-height: 1.2;
+  color: var(--muted);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+  transition: all var(--transition);
+  border: 1px solid transparent;
+  background: transparent;
 }
 
 .lang-flag-img {
-  display: inline-block;
   width: 18px;
   height: 12px;
   object-fit: cover;
+  border-radius: 2px;
+  display: inline-block;
   vertical-align: middle;
 }
 
@@ -5249,10 +5248,18 @@ button.button {
   color: var(--text);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .site-nav .lang-switcher {
-    align-self: center;
-    margin: 0.7rem 0 0;
+    margin-left: 0;
+    margin-top: 1rem;
+    padding: 0.35rem 0.5rem;
+    width: auto;
+  }
+
+  .site-nav .lang-btn {
+    font-size: 0.85rem;
+    padding: 0.55rem 0.9rem;
+    min-height: 44px;
   }
 }
 
