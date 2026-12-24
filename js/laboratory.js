@@ -502,6 +502,26 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function readAudioDuration(url) {
+    return new Promise((resolve) => {
+      const probe = document.createElement("audio");
+      let settled = false;
+      const finish = (duration) => {
+        if (settled) return;
+        settled = true;
+        probe.removeAttribute("src");
+        probe.load();
+        resolve(Number.isFinite(duration) && duration > 0 ? duration : null);
+      };
+      probe.preload = "metadata";
+      probe.addEventListener("loadedmetadata", () => finish(probe.duration), { once: true });
+      probe.addEventListener("error", () => finish(null), { once: true });
+      probe.src = url;
+      probe.load();
+      window.setTimeout(() => finish(null), 4000);
+    });
+  }
+
   async function handleAudioFile(file) {
     if (!file || state.processing) return;
     notice($("lab-audio-error"), "");
@@ -522,11 +542,22 @@
       return;
     }
 
+    const nextUrl = URL.createObjectURL(file);
+    const metadataDuration = await readAudioDuration(nextUrl);
+    if (metadataDuration !== null && metadataDuration > MAX_DURATION_SECONDS) {
+      URL.revokeObjectURL(nextUrl);
+      notice($("lab-audio-error"), t(
+        "O limite de duração é de 5 minutos.",
+        "The duration limit is 5 minutes."
+      ), "error");
+      return;
+    }
+
     $("lab-audio-results").hidden = true;
     $("lab-analyze-button").disabled = true;
     state.file = file;
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-    state.objectUrl = URL.createObjectURL(file);
+    state.objectUrl = nextUrl;
     $("lab-original-audio").src = state.objectUrl;
     $("lab-original-audio").load();
     $("lab-file-name").textContent = file.name;
