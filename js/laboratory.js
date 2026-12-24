@@ -18,8 +18,15 @@
     audioBuffer: null,
     processing: false,
     pythonSource: "",
-    lastMathPython: ""
+    lastMathPython: "",
+    analysisResult: null,
+    reconstructedBlob: null,
+    reconstructedUrl: null,
+    selectionToken: 0
   };
+
+  let originalPlayer = null;
+  let reconstructedPlayer = null;
 
   const isEnglish = () => (document.documentElement.lang || "pt-BR").toLowerCase().startsWith("en");
   const t = (pt, en) => isEnglish() ? en : pt;
@@ -338,6 +345,7 @@
       canvas.height = Math.round(height * ratio);
     }
     const context = canvas.getContext("2d");
+    if (!context) return null;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     return context;
   }
@@ -392,6 +400,8 @@
         peakContainer.append(item);
       });
     }
+    if (originalPlayer) originalPlayer.refresh();
+    if (reconstructedPlayer) reconstructedPlayer.refresh();
   }
 
   function makePythonSource(filename) {
@@ -439,10 +449,11 @@
       "print('Discrete signal model: x_c[n] = decoded PCM sample; t[n] = n / sample_rate')",
       "",
       "# STFT per channel; the mean magnitude is only a visualization/measurement.",
-      "window_size = min(2048, sample_count)",
+      "window_size = min(2048, max(2, sample_count))",
       "hop_size = max(1, window_size // 4)",
+      "stft_input = signal if sample_count >= window_size else np.pad(signal, ((0, 0), (0, window_size - sample_count)))",
       "spectra = []",
-      "for channel in signal:",
+      "for channel in stft_input:",
       "    frequencies, frame_times, transformed = stft(",
       "        channel, fs=sample_rate, window='hann', nperseg=window_size,",
       "        noverlap=window_size-hop_size, boundary=None, padded=False",
@@ -458,16 +469,22 @@
       "for index in peak_indices:",
       "    print(f'  {frequencies[index]:.2f} Hz — magnitude {mean_spectrum[index]:.8f}')",
       "",
-      "# Plot decoded waveform and STFT. These plots do not modify playback.",
-      "fig, axes = plt.subplots(2, 1, figsize=(13, 8), constrained_layout=True)",
+      "# Render waveform, mean spectrum and STFT without changing playback samples.",
+      "fig, axes = plt.subplots(3, 1, figsize=(13, 11), constrained_layout=True)",
       "stride = max(1, sample_count // 200_000)",
       "axes[0].plot(time[::stride], signal[0, ::stride], linewidth=0.45)",
       "axes[0].set(title='Original decoded waveform — channel 1', xlabel='Time (s)', ylabel='Amplitude')",
       "axes[0].grid(alpha=0.2)",
+      "axes[1].plot(frequencies[1:], mean_spectrum[1:], linewidth=0.7, color='#b894ed')",
+      "axes[1].set(title='Mean magnitude spectrum', xlabel='Frequency (Hz)', ylabel='Magnitude')",
+      "axes[1].set_xscale('log')",
+      "axes[1].grid(alpha=0.2)",
       "db = 20 * np.log10(np.maximum(spectrogram, 1e-8))",
-      "image = axes[1].pcolormesh(frame_times, frequencies, db, shading='auto', cmap='magma')",
-      "axes[1].set(title='STFT spectrogram — averaged across channels', xlabel='Time (s)', ylabel='Frequency (Hz)')",
-      "fig.colorbar(image, ax=axes[1], label='Magnitude (dB)')",
+      "frame_start = float(frame_times[0]) if frame_times.size else 0.0",
+      "frame_end = float(frame_times[-1] + (hop_size / sample_rate if frame_times.size > 1 else window_size / sample_rate)) if frame_times.size else max(duration, 1 / sample_rate)",
+      "image = axes[2].imshow(db, origin='lower', aspect='auto', extent=(frame_start, frame_end, 0, sample_rate / 2), cmap='magma')",
+      "axes[2].set(title='STFT spectrogram — averaged across channels', xlabel='Time (s)', ylabel='Frequency (Hz)')",
+      "fig.colorbar(image, ax=axes[2], label='Magnitude (dB)')",
       "plt.show()",
       "print('No playback samples were modified; the original file remains unchanged.')",
       ""
@@ -522,6 +539,200 @@
     });
   }
 
+
+  function createPcmWavBlob(audioBuffer) {
+    const channels = audioBuffer.numberOfChannels;
+    const frames = audioBuffer.length;
+    const bitsPerSample = 16;
+    const bytesPerSample = bitsPerSample / 8;
+    const blockAlign = channels * bytesPerSample;
+    const dataSize = frames * blockAlign;
+    if (!channels || !frames || dataSize > 0xFFFFFFFF - 36) {
+      throw new Error(t("Não foi possível criar o WAV: tamanho de áudio inválido.", "Could not create WAV: invalid audio size."));
+    }
+
+    const bytes = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(bytes);
+    const writeText = (offset, value) => {
+      for (let index = 0; index < value.length; index += 1) {
+        view.setUint8(offset + index, value.charCodeAt(index));
+      }
+    };
+
+    writeText(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeText(8, "WAVE");
+    writeText(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, channels, true);
+    view.setUint32(24, audioBuffer.sampleRate, true);
+    view.setUint32(28, audioBuffer.sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeText(36, "data");
+    view.setUint32(40, dataSize, true);
+
+    const channelData = Array.from(
+      { length: channels },
+      (_, channel) => audioBuffer.getChannelData(channel)
+    );
+    let offset = 44;
+    for (let frame = 0; frame < frames; frame += 1) {
+      for (let channel = 0; channel < channels; channel += 1) {
+        const sample = Math.max(-1, Math.min(1, channelData[channel][frame]));
+        const encoded = sample < 0
+          ? Math.round(sample * 0x8000)
+          : Math.round(sample * 0x7FFF);
+        view.setInt16(offset, encoded, true);
+        offset += bytesPerSample;
+      }
+    }
+
+    return new Blob([bytes], { type: "audio/wav" });
+  }
+
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function drawPlayerWaveform(canvas, samples, currentTime, duration) {
+    if (!canvas) return;
+    if (samples && samples.length) {
+      drawWaveform(canvas, samples, duration);
+    } else {
+      const context = prepareCanvas(canvas);
+      if (!context) return;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      context.clearRect(0, 0, width, height);
+      drawGrid(context, width, height);
+    }
+
+    const context = prepareCanvas(canvas);
+    if (!context) return;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
+    const x = progress * width;
+    context.strokeStyle = "#edc95f";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(x, 3);
+    context.lineTo(x, height - 3);
+    context.stroke();
+  }
+
+  function wireAudioPlayer(config) {
+    const audio = $(config.audioId);
+    const button = $(config.buttonId);
+    const seek = $(config.seekId);
+    const volume = $(config.volumeId);
+    const status = $(config.statusId);
+    const time = $(config.timeId);
+    const canvas = $(config.canvasId);
+
+    const update = () => {
+      const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+      const currentTime = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const hasSource = Boolean(audio.getAttribute("src"));
+      const label = audio.paused
+        ? t("Reproduzir", "Play")
+        : t("Pausar", "Pause");
+
+      button.disabled = !hasSource;
+      button.querySelector("span").textContent = label;
+      button.setAttribute("aria-label", label);
+      button.querySelector("i").className = audio.paused
+        ? "fa-solid fa-play"
+        : "fa-solid fa-pause";
+      status.textContent = audio.error
+        ? t("● ERRO DE ÁUDIO", "● AUDIO ERROR")
+        : audio.ended
+          ? t("● CONCLUÍDO", "● COMPLETE")
+          : audio.paused
+            ? t("● PRONTO", "● READY")
+            : t("● TOCANDO", "● PLAYING");
+      status.classList.toggle("is-playing", !audio.paused && !audio.error);
+      time.textContent = formatDuration(currentTime) + " / " + formatDuration(duration);
+      seek.value = duration > 0 ? String(Math.round(currentTime / duration * 1000)) : "0";
+      seek.disabled = !hasSource || duration <= 0;
+      drawPlayerWaveform(
+        canvas,
+        config.getSamples(),
+        currentTime,
+        duration || config.getFallbackDuration()
+      );
+    };
+
+    button.addEventListener("click", () => {
+      if (!audio.getAttribute("src")) return;
+      if (audio.paused) {
+        audio.play().catch((error) => {
+          console.error("AURA Laboratory playback failed.", error);
+          status.textContent = t("● ERRO DE ÁUDIO", "● AUDIO ERROR");
+          status.classList.remove("is-playing");
+        });
+      } else {
+        audio.pause();
+      }
+    });
+
+    seek.addEventListener("input", () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = audio.duration * (Number(seek.value) / 1000);
+      }
+    });
+
+    volume.addEventListener("input", () => {
+      audio.volume = Math.max(0, Math.min(1, Number(volume.value)));
+    });
+    audio.volume = Math.max(0, Math.min(1, Number(volume.value)));
+
+    ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "ended", "error"].forEach((eventName) => {
+      audio.addEventListener(eventName, update);
+    });
+
+    return {
+      setSource(url) {
+        audio.pause();
+        audio.src = url;
+        audio.load();
+        update();
+      },
+      clear() {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        update();
+      },
+      refresh: update
+    };
+  }
+
+  function redrawAnalysisCanvases() {
+    const result = state.analysisResult;
+    if (!result || $("lab-panel-audio").hidden) return;
+    drawWaveform($("lab-waveform"), result.channels[0], result.duration);
+    drawSpectrum($("lab-spectrum"), result.average, result.frequencies, result.sampleRate);
+    drawSpectrogram(
+      $("lab-spectrogram"),
+      result.spectrogram,
+      result.frequencies,
+      result.sampleRate,
+      result.frameCount
+    );
+    if (originalPlayer) originalPlayer.refresh();
+    if (reconstructedPlayer) reconstructedPlayer.refresh();
+  }
+
   async function handleAudioFile(file) {
     if (!file || state.processing) return;
     notice($("lab-audio-error"), "");
@@ -542,8 +753,13 @@
       return;
     }
 
+    const selectionToken = ++state.selectionToken;
     const nextUrl = URL.createObjectURL(file);
     const metadataDuration = await readAudioDuration(nextUrl);
+    if (selectionToken !== state.selectionToken) {
+      URL.revokeObjectURL(nextUrl);
+      return;
+    }
     if (metadataDuration !== null && metadataDuration > MAX_DURATION_SECONDS) {
       URL.revokeObjectURL(nextUrl);
       notice($("lab-audio-error"), t(
@@ -555,6 +771,17 @@
 
     $("lab-audio-results").hidden = true;
     $("lab-analyze-button").disabled = true;
+    state.audioBuffer = null;
+    state.analysisResult = null;
+    state.pythonSource = "";
+    if (state.reconstructedUrl) URL.revokeObjectURL(state.reconstructedUrl);
+    state.reconstructedUrl = null;
+    state.reconstructedBlob = null;
+    if (originalPlayer) originalPlayer.clear();
+    if (reconstructedPlayer) reconstructedPlayer.clear();
+    $("lab-download-reconstructed").disabled = true;
+    $("lab-generated-player").hidden = true;
+    $("lab-python-state").textContent = t("● AGUARDANDO ANÁLISE", "● WAITING FOR ANALYSIS");
     state.file = file;
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = nextUrl;
@@ -596,13 +823,36 @@
       }
       state.audioBuffer = buffer;
       const result = await measureSignal(buffer);
-      updateAnalysisView(result);
+      state.analysisResult = result;
+
+      state.reconstructedBlob = createPcmWavBlob(buffer);
+      if (state.reconstructedUrl) URL.revokeObjectURL(state.reconstructedUrl);
+      state.reconstructedUrl = URL.createObjectURL(state.reconstructedBlob);
+
+      if (originalPlayer) originalPlayer.setSource(state.objectUrl);
+      if (reconstructedPlayer) reconstructedPlayer.setSource(state.reconstructedUrl);
+      $("lab-original-title").textContent = state.file.name;
+      $("lab-original-meta").textContent = t(
+        "Arquivo original · " + formatBytes(state.file.size) + " · sem alterações",
+        "Original file · " + formatBytes(state.file.size) + " · untouched"
+      );
+      $("lab-reconstructed-title").textContent = t("Áudio reconstruído matematicamente", "Mathematically reconstructed audio");
+      $("lab-reconstructed-meta").textContent =
+        formatNumber(buffer.sampleRate, 0) + " Hz · " + buffer.numberOfChannels + " " +
+        t("canal(is) · WAV PCM 16 bits", "channel(s) · 16-bit PCM WAV");
+      $("lab-download-reconstructed").disabled = false;
+      $("lab-generated-player").hidden = false;
+
       state.pythonSource = makePythonSource(state.file.name);
       $("lab-python-code").textContent = state.pythonSource;
       $("lab-copy-python").disabled = false;
       $("lab-download-python").disabled = false;
+      $("lab-python-state").textContent = t("● SCRIPT GERADO", "● SCRIPT GENERATED");
+
       $("lab-audio-results").hidden = false;
       $("lab-analysis-state").textContent = t("● ANÁLISE CONCLUÍDA", "● ANALYSIS COMPLETE");
+      await nextPaint();
+      updateAnalysisView(result);
       await nextPaint();
       $("lab-audio-results").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (error) {
@@ -624,20 +874,29 @@
   }
 
   function clearAudio() {
+    state.selectionToken += 1;
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    if (state.reconstructedUrl) URL.revokeObjectURL(state.reconstructedUrl);
     state.file = null;
     state.objectUrl = null;
     state.audioBuffer = null;
+    state.analysisResult = null;
+    state.reconstructedBlob = null;
+    state.reconstructedUrl = null;
     state.pythonSource = "";
+    if (originalPlayer) originalPlayer.clear();
+    if (reconstructedPlayer) reconstructedPlayer.clear();
     $("lab-audio-file").value = "";
-    $("lab-original-audio").removeAttribute("src");
-    $("lab-original-audio").load();
+    $("lab-generated-player").hidden = true;
+    $("lab-download-reconstructed").disabled = true;
     $("lab-audio-results").hidden = true;
     $("lab-analyze-button").disabled = true;
     $("lab-analysis-state").textContent = t("● AGUARDANDO ÁUDIO", "● WAITING FOR AUDIO");
     $("lab-python-code").textContent = t("Envie um áudio para gerar o código Python.", "Upload audio to generate Python code.");
     $("lab-copy-python").disabled = true;
     $("lab-download-python").disabled = true;
+    $("lab-python-state").textContent = t("● AGUARDANDO ANÁLISE", "● WAITING FOR ANALYSIS");
+    $("lab-python-code").textContent = t("Envie um áudio para gerar o código Python.", "Upload audio to generate Python code.");
     notice($("lab-audio-error"), "");
   }
 
@@ -845,6 +1104,7 @@
         document.querySelectorAll("[data-lab-panel]").forEach((panel) => {
           panel.hidden = panel.dataset.labPanel !== selected;
         });
+        if (selected === "audio") window.requestAnimationFrame(redrawAnalysisCanvases);
       });
     });
   }
@@ -890,6 +1150,11 @@
         downloadText(state.file.name.replace(/\.[^.]+$/, "") + "-aura-analysis.py", state.pythonSource);
       }
     });
+    $("lab-download-reconstructed").addEventListener("click", () => {
+      if (state.reconstructedBlob && state.file) {
+        downloadBlob(state.file.name.replace(/\.[^.]+$/, "") + "-aura-reconstructed.wav", state.reconstructedBlob);
+      }
+    });
   }
 
   function initializeCalculator() {
@@ -918,17 +1183,36 @@
     initializeTabs();
     initializeUpload();
     initializeCalculator();
-    const redraw = () => {
-      if (!state.audioBuffer) return;
-      const channels = Array.from(
-        { length: state.audioBuffer.numberOfChannels },
-        (_, channel) => state.audioBuffer.getChannelData(channel)
-      );
-      drawWaveform($("lab-waveform"), channels[0], state.audioBuffer.duration);
-    };
-    window.addEventListener("resize", redraw, { passive: true });
+    originalPlayer = wireAudioPlayer({
+      audioId: "lab-original-audio",
+      buttonId: "lab-original-play",
+      seekId: "lab-original-seek",
+      volumeId: "lab-original-volume",
+      statusId: "lab-original-status",
+      timeId: "lab-original-time",
+      canvasId: "lab-original-visualizer",
+      getSamples: () => state.audioBuffer ? state.audioBuffer.getChannelData(0) : null,
+      getFallbackDuration: () => state.audioBuffer ? state.audioBuffer.duration : 0
+    });
+    reconstructedPlayer = wireAudioPlayer({
+      audioId: "lab-reconstructed-audio",
+      buttonId: "lab-reconstructed-play",
+      seekId: "lab-reconstructed-seek",
+      volumeId: "lab-reconstructed-volume",
+      statusId: "lab-reconstructed-status",
+      timeId: "lab-reconstructed-time",
+      canvasId: "lab-reconstructed-visualizer",
+      getSamples: () => state.audioBuffer ? state.audioBuffer.getChannelData(0) : null,
+      getFallbackDuration: () => state.audioBuffer ? state.audioBuffer.duration : 0
+    });
+    let resizeFrame = 0;
+    window.addEventListener("resize", () => {
+      window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(redrawAnalysisCanvases);
+    }, { passive: true });
     window.addEventListener("beforeunload", () => {
       if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+      if (state.reconstructedUrl) URL.revokeObjectURL(state.reconstructedUrl);
     });
   }
 
