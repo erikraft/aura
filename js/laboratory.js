@@ -126,6 +126,7 @@
       window[index] = 0.5 - 0.5 * Math.cos(2 * Math.PI * index / (FFT_SIZE - 1));
     }
 
+    const windowSum = window.reduce((sum, value) => sum + value, 0);
     const average = new Float64Array(FFT_BINS);
     const spectrogram = new Float32Array(frameCount * FFT_BINS);
     const real = new Float64Array(FFT_SIZE);
@@ -145,7 +146,10 @@
         }
         fftInPlace(real, imaginary);
         for (let bin = 0; bin < FFT_BINS; bin += 1) {
-          const magnitude = Math.hypot(real[bin], imaginary[bin]) / FFT_SIZE;
+          const oneSidedScale = bin === 0 || bin === FFT_SIZE / 2
+            ? 1 / windowSum
+            : 2 / windowSum;
+          const magnitude = Math.hypot(real[bin], imaginary[bin]) * oneSidedScale;
           frameMagnitudes[bin] += magnitude / channels.length;
         }
       }
@@ -284,55 +288,208 @@
     context.fillText(Math.round(maxFrequency / 1000) + " kHz", Math.max(6, width - 55), height - 7);
   }
 
-  function drawSpectrogram(canvas, spectrum, frequencies, sampleRate, frameCount) {
+  function drawSpectrogram(canvas, spectrum, frequencies, sampleRate, frameCount, duration, channelCount) {
     const context = prepareCanvas(canvas);
     if (!context) return;
+
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const pixelWidth = canvas.width;
     const pixelHeight = canvas.height;
-    context.clearRect(0, 0, width, height);
+    const ratio = pixelWidth / Math.max(1, width);
     const image = context.createImageData(pixelWidth, pixelHeight);
-    let maximum = 0;
-    for (let index = 0; index < spectrum.length; index += 1) {
-      maximum = Math.max(maximum, spectrum[index]);
-    }
+    const imageData = image.data;
     const bins = frequencies.length;
-    const maxBin = Math.max(1, Math.floor((sampleRate / 2) / (sampleRate / FFT_SIZE)));
-    const colorStops = [
-      [0, 8, 8, 18], [0.2, 38, 20, 76], [0.45, 104, 38, 118],
-      [0.68, 204, 78, 92], [0.86, 246, 166, 78], [1, 255, 242, 190]
+    const minFrequency = 20;
+    const maxFrequency = sampleRate / 2;
+    const minDb = -120;
+    const maxDb = 0;
+    const margin = { left: 82, right: 82, top: 42, bottom: 54 };
+    const plotLeft = Math.round(margin.left * ratio);
+    const plotTop = Math.round(margin.top * ratio);
+    const plotRight = Math.max(plotLeft + 1, pixelWidth - Math.round(margin.right * ratio));
+    const plotBottom = Math.max(plotTop + 1, pixelHeight - Math.round(margin.bottom * ratio));
+    const plotWidth = plotRight - plotLeft;
+    const plotHeight = plotBottom - plotTop;
+    const safeMaxFrequency = Math.max(minFrequency * 1.01, maxFrequency);
+    const logRange = Math.log(safeMaxFrequency / minFrequency);
+    const palette = [
+      [0.00, 0, 0, 0],
+      [0.12, 16, 5, 35],
+      [0.28, 56, 14, 92],
+      [0.45, 119, 25, 115],
+      [0.62, 190, 48, 83],
+      [0.76, 235, 105, 39],
+      [0.88, 252, 181, 54],
+      [0.96, 255, 230, 145],
+      [1.00, 255, 255, 245]
     ];
-    for (let x = 0; x < pixelWidth; x += 1) {
-      const frame = Math.min(frameCount - 1, Math.floor(x / pixelWidth * frameCount));
-      for (let y = 0; y < pixelHeight; y += 1) {
-        const bin = Math.min(maxBin, Math.max(0, Math.floor((pixelHeight - 1 - y) / pixelHeight * maxBin)));
-        const magnitude = spectrum[frame * bins + bin] || 0;
-        const level = maximum > 0
-          ? Math.max(0, Math.min(1, Math.log1p(magnitude * 2000) / Math.log1p(maximum * 2000)))
-          : 0;
-        let left = colorStops[0];
-        let right = colorStops[colorStops.length - 1];
-        for (let index = 1; index < colorStops.length; index += 1) {
-          if (level <= colorStops[index][0]) {
-            left = colorStops[index - 1];
-            right = colorStops[index];
-            break;
-          }
+
+    // The canvas is black outside the plot, like a technical spectrogram print.
+    for (let index = 3; index < imageData.length; index += 4) imageData[index] = 255;
+
+    const colorForLevel = (level) => {
+      let left = palette[0];
+      let right = palette[palette.length - 1];
+      for (let index = 1; index < palette.length; index += 1) {
+        if (level <= palette[index][0]) {
+          left = palette[index - 1];
+          right = palette[index];
+          break;
         }
-        const fraction = (level - left[0]) / Math.max(0.0001, right[0] - left[0]);
-        const offset = (y * pixelWidth + x) * 4;
-        image.data[offset] = left[1] + (right[1] - left[1]) * fraction;
-        image.data[offset + 1] = left[2] + (right[2] - left[2]) * fraction;
-        image.data[offset + 2] = left[3] + (right[3] - left[3]) * fraction;
-        image.data[offset + 3] = 255;
+      }
+      const fraction = Math.max(0, Math.min(1,
+        (level - left[0]) / Math.max(0.000001, right[0] - left[0])
+      ));
+      return [
+        Math.round(left[1] + (right[1] - left[1]) * fraction),
+        Math.round(left[2] + (right[2] - left[2]) * fraction),
+        Math.round(left[3] + (right[3] - left[3]) * fraction)
+      ];
+    };
+
+    const colorCache = Array.from({ length: 121 }, (_, index) => colorForLevel(index / 120));
+    const maxBin = Math.max(1, bins - 1);
+    const frequencyStep = sampleRate / FFT_SIZE;
+
+    for (let x = 0; x < plotWidth; x += 1) {
+      const frame = frameCount > 1
+        ? Math.min(frameCount - 1, Math.round(x / Math.max(1, plotWidth - 1) * (frameCount - 1)))
+        : 0;
+      const frameOffset = frame * bins;
+      for (let y = 0; y < plotHeight; y += 1) {
+        const normalizedY = y / Math.max(1, plotHeight - 1);
+        const frequency = safeMaxFrequency * Math.exp(-normalizedY * logRange);
+        const bin = Math.min(maxBin, Math.max(0, Math.round(frequency / frequencyStep)));
+        const magnitude = spectrum[frameOffset + bin] || 0;
+        const dbfs = magnitude > 0
+          ? Math.max(minDb, Math.min(maxDb, 20 * Math.log10(magnitude)))
+          : minDb;
+        const levelIndex = Math.max(0, Math.min(120, Math.round(dbfs - minDb)));
+        const color = colorCache[levelIndex];
+        const offset = ((plotTop + y) * pixelWidth + plotLeft + x) * 4;
+        imageData[offset] = color[0];
+        imageData[offset + 1] = color[1];
+        imageData[offset + 2] = color[2];
+        imageData[offset + 3] = 255;
       }
     }
+
     context.putImageData(image, 0, 0);
-    context.fillStyle = "#b8b0bc";
+
+    context.save();
+    context.textBaseline = "middle";
+    context.fillStyle = "#f0edf3";
+    context.strokeStyle = "rgba(255,255,255,.88)";
+    context.lineWidth = 1;
     context.font = "10px monospace";
-    context.fillText("0 Hz", 6, height - 7);
-    context.fillText(Math.round(sampleRate / 2 / 1000) + " kHz", 6, 14);
+
+    const left = plotLeft / ratio;
+    const top = plotTop / ratio;
+    const plotCssWidth = plotWidth / ratio;
+    const plotCssHeight = plotHeight / ratio;
+    const right = plotRight / ratio;
+    const bottom = plotBottom / ratio;
+
+    // Thin white plot frame and restrained grid lines.
+    context.strokeRect(left + 0.5, top + 0.5, plotCssWidth - 1, plotCssHeight - 1);
+    context.strokeStyle = "rgba(255,255,255,.2)";
+    context.lineWidth = 0.7;
+
+    const frequencyTickCandidates = plotCssHeight < 60
+      ? [20, 500, 5000]
+      : plotCssHeight < 110
+        ? [20, 100, 500, 1000, 5000]
+        : [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    const frequencyTicks = frequencyTickCandidates
+      .filter((value) => value >= minFrequency && value < safeMaxFrequency);
+    frequencyTicks.push(safeMaxFrequency);
+    const uniqueFrequencyTicks = [...new Set(frequencyTicks.map((value) => Math.round(value)))].sort((a, b) => a - b);
+
+    uniqueFrequencyTicks.forEach((frequency) => {
+      const y = top + Math.log(safeMaxFrequency / frequency) / logRange * plotCssHeight;
+      context.beginPath();
+      context.moveTo(left, y);
+      context.lineTo(right, y);
+      context.stroke();
+      const label = frequency >= 1000
+        ? (frequency >= 10000 ? (frequency / 1000).toFixed(0) : (frequency / 1000).toFixed(1)) + " kHz"
+        : formatNumber(frequency, 0) + " Hz";
+      context.textAlign = "right";
+      context.fillStyle = "#f0edf3";
+      context.fillText(label, left - 8, y);
+    });
+
+    // Top-edge time ticks; their positions always span the actual clip duration.
+    const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+    const timeSteps = plotCssWidth < 320 ? 2 : 4;
+    context.textAlign = "center";
+    context.fillStyle = "#f0edf3";
+    for (let index = 0; index <= timeSteps; index += 1) {
+      const x = left + plotCssWidth * index / timeSteps;
+      context.strokeStyle = "rgba(255,255,255,.36)";
+      context.beginPath();
+      context.moveTo(x, top);
+      context.lineTo(x, top + 5);
+      context.stroke();
+      const seconds = safeDuration * index / timeSteps;
+      const stamp = safeDuration >= 60
+        ? formatDuration(seconds)
+        : seconds.toFixed(2) + "s";
+      context.fillText(stamp, x, Math.max(10, top - 15));
+    }
+
+    context.fillStyle = "#ffffff";
+    context.font = "600 10px monospace";
+    context.textAlign = "center";
+    context.fillText("TIME", left + plotCssWidth / 2, Math.min(height - 31, bottom + 17));
+
+    context.save();
+    context.translate(17, top + plotCssHeight / 2);
+    context.rotate(-Math.PI / 2);
+    context.fillText("FREQUENCY (Hz)", 0, 0);
+    context.restore();
+
+    // dBFS gradient and labels on the right side.
+    const barWidth = 9;
+    const barX = Math.min(width - 22, right + 23);
+    const gradient = context.createLinearGradient(0, top, 0, bottom);
+    for (let index = palette.length - 1; index >= 0; index -= 1) {
+      const stop = palette[index];
+      gradient.addColorStop(1 - stop[0], "rgb(" + stop[1] + "," + stop[2] + "," + stop[3] + ")");
+    }
+    context.fillStyle = gradient;
+    context.fillRect(barX, top, barWidth, plotCssHeight);
+    context.strokeStyle = "rgba(255,255,255,.8)";
+    context.strokeRect(barX + 0.5, top + 0.5, barWidth - 1, plotCssHeight - 1);
+    context.font = "9px monospace";
+    context.textAlign = "left";
+    context.fillStyle = "#f0edf3";
+    const dbStep = plotCssHeight < 60 ? 40 : plotCssHeight < 100 ? 30 : 20;
+    for (let db = 0; db >= -120; db -= dbStep) {
+      const y = top + (maxDb - db) / (maxDb - minDb) * plotCssHeight;
+      context.beginPath();
+      context.moveTo(barX + barWidth, y);
+      context.lineTo(barX + barWidth + 4, y);
+      context.stroke();
+      context.fillText(String(db), barX + barWidth + 6, y);
+    }
+    context.save();
+    context.translate(width - 10, top + plotCssHeight / 2);
+    context.rotate(Math.PI / 2);
+    context.font = "600 10px monospace";
+    context.textAlign = "center";
+    context.fillText("dBFS", 0, 0);
+    context.restore();
+
+    context.font = "8px monospace";
+    context.textAlign = "left";
+    context.fillStyle = "#c6c0cb";
+    context.fillText("CREATED BY AURA LABORATORY", 8, height - 9);
+    context.textAlign = "right";
+    const channelLabel = channelCount === 1 ? "mono" : channelCount === 2 ? "stereo" : String(channelCount || 0) + " ch";
+    context.fillText(Math.round(sampleRate) + " Hz : " + channelLabel, width - 8, height - 9);
+    context.restore();
   }
 
   function prepareCanvas(canvas) {
@@ -381,7 +538,7 @@
 
     drawWaveform($("lab-waveform"), first, result.duration);
     drawSpectrum($("lab-spectrum"), result.average, result.frequencies, result.sampleRate);
-    drawSpectrogram($("lab-spectrogram"), result.spectrogram, result.frequencies, result.sampleRate, result.frameCount);
+    drawSpectrogram($("lab-spectrogram"), result.spectrogram, result.frequencies, result.sampleRate, result.frameCount, result.duration, result.channels.length);
 
     const peaks = findSpectralPeaks(result.average, result.frequencies);
     const peakContainer = $("lab-frequency-peaks");
@@ -479,12 +636,15 @@
       "axes[1].set(title='Mean magnitude spectrum', xlabel='Frequency (Hz)', ylabel='Magnitude')",
       "axes[1].set_xscale('log')",
       "axes[1].grid(alpha=0.2)",
-      "db = 20 * np.log10(np.maximum(spectrogram, 1e-8))",
+      "db = np.clip(20 * np.log10(np.maximum(spectrogram, 1e-6)), -120, 0)",
       "frame_start = float(frame_times[0]) if frame_times.size else 0.0",
       "frame_end = float(frame_times[-1] + (hop_size / sample_rate if frame_times.size > 1 else window_size / sample_rate)) if frame_times.size else max(duration, 1 / sample_rate)",
-      "image = axes[2].imshow(db, origin='lower', aspect='auto', extent=(frame_start, frame_end, 0, sample_rate / 2), cmap='magma')",
+      "image = axes[2].imshow(db, origin='lower', aspect='auto', extent=(frame_start, frame_end, 0, sample_rate / 2), cmap='magma', vmin=-120, vmax=0)",
       "axes[2].set(title='STFT spectrogram — averaged across channels', xlabel='Time (s)', ylabel='Frequency (Hz)')",
-      "fig.colorbar(image, ax=axes[2], label='Magnitude (dB)')",
+      "if sample_rate / 2 > 20:",
+      "    axes[2].set_yscale('log')",
+      "    axes[2].set_ylim(20, sample_rate / 2)",
+      "fig.colorbar(image, ax=axes[2], label='Magnitude (dBFS)')",
       "plt.show()",
       "print('No playback samples were modified; the original file remains unchanged.')",
       ""
@@ -727,10 +887,48 @@
       result.spectrogram,
       result.frequencies,
       result.sampleRate,
-      result.frameCount
+      result.frameCount,
+      result.duration,
+      result.channels.length
     );
     if (originalPlayer) originalPlayer.refresh();
     if (reconstructedPlayer) reconstructedPlayer.refresh();
+  }
+
+
+  function updateDropzoneSelection(file, checking = false) {
+    const dropzone = $("lab-dropzone");
+    if (!dropzone) return;
+    const icon = dropzone.querySelector(".lab-upload-icon i");
+    const title = dropzone.querySelector("strong");
+    const filename = dropzone.querySelector(".lab-dropzone-file");
+    const hint = dropzone.querySelector("small");
+
+    if (!file) {
+      dropzone.classList.remove("is-selected");
+      title.textContent = t("Arraste seu áudio até aqui", "Drop your audio here");
+      filename.textContent = t("ou escolha um arquivo no dispositivo", "or choose a file from your device");
+      hint.textContent = t(
+        "MP3, WAV, OGG, FLAC, M4A e formatos decodificáveis pelo navegador · até 30 MB, 5 minutos e 18 milhões de amostras PCM totais (estéreo/alta taxa pode atingir o limite antes)",
+        "MP3, WAV, OGG, FLAC, M4A and browser-decodable formats · up to 30 MB, 5 minutes and 18 million total PCM samples (stereo/high sample rates may reach the limit sooner)"
+      );
+      dropzone.removeAttribute("aria-label");
+      if (icon) icon.className = "fa-solid fa-file-audio";
+      return;
+    }
+
+    dropzone.classList.add("is-selected");
+    title.textContent = checking
+      ? t("Arquivo selecionado · verificando", "File selected · checking")
+      : t("Áudio selecionado", "Audio selected");
+    filename.textContent = file.name;
+    hint.textContent = formatBytes(file.size) + " · " + (file.type || t("tipo não identificado", "unknown type")) +
+      " · " + t("Clique para substituir o arquivo", "Click to replace this file");
+    dropzone.setAttribute("aria-label",
+      t("Áudio selecionado: ", "Audio selected: ") + file.name + ". " +
+      t("Clique para selecionar outro arquivo.", "Click to choose another file.")
+    );
+    if (icon) icon.className = checking ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-file-circle-check";
   }
 
   async function handleAudioFile(file) {
@@ -754,6 +952,7 @@
     }
 
     const selectionToken = ++state.selectionToken;
+    updateDropzoneSelection(file, true);
     const nextUrl = URL.createObjectURL(file);
     const metadataDuration = await readAudioDuration(nextUrl);
     if (selectionToken !== state.selectionToken) {
@@ -762,6 +961,7 @@
     }
     if (metadataDuration !== null && metadataDuration > MAX_DURATION_SECONDS) {
       URL.revokeObjectURL(nextUrl);
+      updateDropzoneSelection(state.file);
       notice($("lab-audio-error"), t(
         "O limite de duração é de 5 minutos.",
         "The duration limit is 5 minutes."
@@ -783,6 +983,7 @@
     $("lab-generated-player").hidden = true;
     $("lab-python-state").textContent = t("● AGUARDANDO ANÁLISE", "● WAITING FOR ANALYSIS");
     state.file = file;
+    updateDropzoneSelection(file);
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = nextUrl;
     $("lab-original-audio").src = state.objectUrl;
@@ -878,6 +1079,7 @@
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     if (state.reconstructedUrl) URL.revokeObjectURL(state.reconstructedUrl);
     state.file = null;
+    updateDropzoneSelection(null);
     state.objectUrl = null;
     state.audioBuffer = null;
     state.analysisResult = null;
