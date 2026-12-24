@@ -138,109 +138,22 @@
 }
 
   function setSelectedOption(locale, preference) {
-    const labels = languageLabels[locale];
+    const selectedLanguage = preference === "auto" ? "auto" : locale;
     document.querySelectorAll(".lang-switcher").forEach((switcher) => {
-      const trigger = switcher.querySelector(".lang-trigger");
-      if (!trigger) return;
-
-      const selectedLanguage = preference === "auto" ? null : locale;
-      const flag = selectedLanguage === "br" ? "/assets/img/brazil_flag.svg" : selectedLanguage === "en" ? "/assets/img/english_language_flag.svg" : null;
-      trigger.replaceChildren();
-      if (flag) {
-        const image = document.createElement("img");
-        image.src = flag;
-        image.alt = "";
-        image.className = "lang-flag-img";
-        trigger.append(image);
-      }
-      const label = document.createElement("span");
-      label.textContent = selectedLanguage ? languageLabels[selectedLanguage].short : labels.auto;
-      trigger.append(label);
-      trigger.setAttribute("aria-label", selectedLanguage ? languageLabels[selectedLanguage].name : labels.auto);
-
-      switcher.querySelectorAll("[data-lang]").forEach((option) => {
-        const active = option.dataset.lang === (selectedLanguage || "auto");
+      switcher.querySelectorAll("button[data-lang]").forEach((option) => {
+        const active = option.dataset.lang === selectedLanguage;
         option.classList.toggle("active", active);
-        option.setAttribute("aria-selected", String(active));
-        if (option.dataset.lang === "auto") {
-          const optionText = option.querySelector("span");
-          if (optionText) optionText.textContent = labels.auto;
-        }
+        option.setAttribute("aria-pressed", String(active));
       });
     });
   }
 
   function buildLanguageDropdowns() {
-    document.querySelectorAll(".lang-switcher").forEach((switcher, index) => {
-      if (switcher.querySelector(".lang-trigger")) return;
-
-      const options = [...switcher.querySelectorAll("[data-lang]")];
-      if (!options.length) return;
-
-      const trigger = document.createElement("button");
-      trigger.type = "button";
-      trigger.className = "lang-trigger";
-      trigger.setAttribute("aria-haspopup", "listbox");
-      trigger.setAttribute("aria-expanded", "false");
-      trigger.setAttribute("aria-controls", `language-options-${index}`);
-
-      const menu = document.createElement("div");
-      menu.className = "lang-menu";
-      menu.id = `language-options-${index}`;
-      menu.setAttribute("role", "listbox");
-      menu.hidden = true;
-
-      options.forEach((option) => {
-        const language = option.dataset.lang;
-        const label = language === "br" ? "Português" : language === "en" ? "English" : "Automático";
-        const locale = language === "br" ? "br" : language === "en" ? "en" : "auto";
-        const flag = language === "br" ? "/assets/img/brazil_flag.svg" : language === "en" ? "/assets/img/english_language_flag.svg" : null;
-        option.className = "lang-option";
-        option.setAttribute("role", "option");
-        option.replaceChildren();
-        if (flag) {
-          const image = document.createElement("img");
-          image.src = flag;
-          image.alt = "";
-          image.className = "lang-flag-img";
-          option.append(image);
-        } else {
-          const globe = document.createElement("i");
-          globe.className = "fa-solid fa-earth-americas";
-          globe.setAttribute("aria-hidden", "true");
-          option.append(globe);
-        }
-        const text = document.createElement("span");
-        text.textContent = label;
-        option.append(text);
-        option.dataset.language = locale;
-        menu.append(option);
-      });
-
-      switcher.replaceChildren(trigger, menu);
-      trigger.addEventListener("click", () => {
-        const isOpen = trigger.getAttribute("aria-expanded") === "true";
-        trigger.setAttribute("aria-expanded", String(!isOpen));
-        menu.hidden = isOpen;
-      });
-      switcher.addEventListener("click", (event) => {
-        const option = event.target.closest("[data-lang]");
-        if (!option) return;
-        menu.hidden = true;
-        trigger.setAttribute("aria-expanded", "false");
-      });
-      document.addEventListener("click", (event) => {
-        if (!switcher.contains(event.target)) {
-          menu.hidden = true;
-          trigger.setAttribute("aria-expanded", "false");
-        }
-      });
-      switcher.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          menu.hidden = true;
-          trigger.setAttribute("aria-expanded", "false");
-          trigger.focus();
-        }
+    // Keep the same always-visible PT / EN / Auto controls used by erikraft.com.
+    document.querySelectorAll(".lang-switcher").forEach((switcher) => {
+      switcher.querySelectorAll("button[data-lang]").forEach((option) => {
+        option.type = "button";
+        option.classList.add("lang-btn");
       });
     });
   }
