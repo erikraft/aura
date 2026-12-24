@@ -105,3 +105,114 @@
   .lab-card-heading { flex-wrap:wrap; }
   .lab-upload-actions .button, .lab-code-actions .button { width:100%; justify-content:center; }
 }
+
+/* Original and reconstructed audio players reuse AURA's main player visual system. */
+.lab-audio-player {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.lab-audio-player .aura-player-head {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lab-audio-player .lab-player-status {
+  color: #91c98e;
+  white-space: nowrap;
+}
+.lab-audio-player .lab-player-status.is-playing {
+  color: #a9d18e;
+}
+.lab-audio-player .lab-player-visualizer {
+  display: block;
+  width: 100%;
+  height: clamp(150px, 25vw, 250px);
+  margin: 1.2rem 0 1rem;
+  border: 1px solid #867d6c22;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at center,#867d6c16,transparent 70%);
+}
+.lab-audio-player .aura-track-meta {
+  min-width: 0;
+}
+.lab-audio-player .aura-track-meta > div {
+  min-width: 0;
+}
+.lab-audio-player .aura-track-meta strong {
+  overflow-wrap: anywhere;
+}
+.lab-audio-player .aura-player-controls {
+  align-items: center;
+  gap: 12px;
+}
+.lab-player-progress {
+  flex: 1 1 180px;
+  min-width: 110px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.lab-player-progress:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.lab-audio-player .aura-volume input {
+  accent-color: var(--accent);
+}
+.lab-audio-player .aura-format {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.lab-audio-source {
+  display: none !important;
+}
+.lab-generated-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 8px;
+}
+.lab-generated-section > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.75;
+}
+.lab-generated-section .lab-player-download {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: .68rem;
+}
+.lab-generated-section .lab-player-download:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.lab-audio-player button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+@media (max-width: 640px) {
+  .lab-audio-player .aura-player-controls {
+    align-items: stretch;
+  }
+  .lab-audio-player .aura-play-button {
+    width: 100%;
+    justify-content: center;
+  }
+  .lab-player-progress {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .lab-audio-player .aura-volume {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .lab-audio-player .aura-volume input {
+    flex: 1;
+    max-width: 150px;
+  }
+  .lab-audio-player .aura-format {
+    margin-left: 0;
+  }
+}
+
+.lab-audio-player[hidden] { display: none !important; }
