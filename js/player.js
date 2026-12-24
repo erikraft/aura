@@ -115,12 +115,12 @@
       await window.AuraAudio.play();
       update(true);
     } catch (error) {
+      update(false);
       status.textContent = isEnglish() ? "● AUDIO ERROR" : "● ERRO DE ÁUDIO";
       status.classList.remove("is-playing", "is-preparing");
       console.error("AURA playback failed.", error);
     } finally {
-      button.disabled = false;
-      button.setAttribute("aria-busy", "false");
+      setPreparing(false);
     }
   });
 
