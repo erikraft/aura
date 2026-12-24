@@ -51,7 +51,7 @@
     preparing: false,
     startedAt: 0,
     offset: 0,
-    volume: 0.72
+    volume: 1
   };
 
   const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
