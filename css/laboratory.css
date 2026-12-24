@@ -216,3 +216,45 @@
 }
 
 .lab-audio-player[hidden] { display: none !important; }
+
+
+/* Selected audio state for the upload dropzone. */
+.lab-dropzone {
+  position: relative;
+  border-radius: 12px;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.lab-dropzone.is-selected {
+  border: 1px solid rgba(113,230,160,.78);
+  background: linear-gradient(145deg,rgba(113,230,160,.13),rgba(17,16,19,.88) 68%);
+  box-shadow: inset 0 0 0 1px rgba(113,230,160,.12), 0 0 0 3px rgba(113,230,160,.055);
+}
+.lab-dropzone.is-selected .lab-upload-icon {
+  border-color: rgba(113,230,160,.62);
+  background: rgba(113,230,160,.16);
+  color: #a9f3c1;
+}
+.lab-dropzone.is-selected strong {
+  color: #a9f3c1;
+}
+.lab-dropzone.is-selected .lab-dropzone-file {
+  max-width: min(100%, 720px);
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font: 600 .82rem/1.55 "JetBrains Mono",monospace;
+}
+.lab-dropzone.is-selected small {
+  color: #a5b9aa;
+}
+
+/* FFmpeg showspectrumpic-inspired technical chart, rendered locally by AURA. */
+.lab-chart-wide .lab-spectrogram-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  margin: 12px 0;
+  border: 1px solid rgba(255,255,255,.32);
+  background: #000;
+  image-rendering: auto;
+}
