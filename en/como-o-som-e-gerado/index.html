@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>How this video's sound is generated from formulas | AURA</title>
+  <meta name="description" content="A technical breakdown of the reference audio reconstruction: six layers, semitones, rhythm, timbre, limitations and Python source code.">
+  <meta name="author" content="ErikrafT">
+  <meta name="theme-color" content="#867d6c">
+  <link rel="canonical" href="https://aura.erikraft.com/en/como-o-som-e-gerado/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/aura.css">
+</head>
+<body class="page-home page-aura-method">
+  <div class="background-effects" aria-hidden="true"><div class="bg-orb orb-a"></div><div class="bg-orb orb-b"></div><div class="bg-grid"></div></div>
+  <header class="site-header"><div class="container nav-shell">
+    <a class="brand" href="/en/" aria-label="AURA by ErikrafT"><img src="/assets/brand/ErikrafT_Title_Logo.png" alt="ErikrafT"></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span></span><span></span><span></span></button>
+    <nav class="site-nav" id="site-nav">
+      <a href="/en/">Home</a><a href="/en/#equacoes">Equations</a><a href="/en/#sobre">About</a>
+      <a class="nav-cta" href="https://www.erikraft.com" target="_blank" rel="noopener noreferrer">ErikrafT.com</a>
+      <div class="lang-switcher"><button class="lang-trigger" type="button" aria-expanded="false"><span>EN</span><i class="fa-solid fa-chevron-down"></i></button><div class="lang-dropdown"><button type="button" data-lang="auto">Automatic</button><button type="button" data-lang="br">Português</button><button type="button" data-lang="en">English</button></div></div>
+    </nav>
+  </div></header>
+  <main id="top">
+    <section class="page-hero section aura-method-hero"><div class="container page-hero-shell"><div class="section-heading reveal">
+      <p class="page-hero-label">AURA / TECHNICAL BREAKDOWN</p>
+      <h1>How this video's sound is generated from formulas</h1>
+      <p>A layered reconstruction: what appears on screen, what was measured in the audio, and what remains an inference.</p>
+    </div></div></section>
+    <section class="section" style="padding-top:0"><div class="container aura-method-content">
+      <article class="aura-method-block">
+        <h2>1. The correct premise</h2>
+        <p>The sound is not automatically composed by an AI. The notes were selected by a person and stored in matrices (<code>K</code>, <code>M</code>, <code>L</code>) and event lists (<code>s</code>, <code>c</code>, <code>d</code>). The formulas traverse that structure and determine when each note plays, how its pitch changes and when a layer is muted. This is procedural synthesis applied to a defined score—not autonomous music generation.</p>
+        <p>The filename “AURA” and the sound suggest a phonk-style cover, but that classification is an inference, not an acoustic measurement.</p>
+        <div class="aura-method-note"><strong>Scope:</strong> this page describes the reference-audio reconstruction and the supplied Python model. It does not claim that this code is the engine used by the AURA player on the home page.</div>
+      </article>
+
+      <article class="aura-method-block">
+        <h2>2. What is on screen, what was measured, and what was inferred</h2>
+        <div class="aura-method-table-wrap"><table class="aura-method-table">
+          <thead><tr><th>Category</th><th>Information</th><th>Origin / limitation</th></tr></thead>
+          <tbody>
+            <tr><td>ON SCREEN</td><td>The six layers appear separately in blocks 1/7 through 6/7; block 7/7 combines the composition. Colors identify the intro, chords, melody, bass, impacts and percussion.</td><td>Visual organization of the reference.</td></tr>
+            <tr><td>MEASURED IN AUDIO</td><td><code>f = 440 · 2^((y − 12)/12)</code>; one unit of <code>x</code> equals <code>2/3 s</code>, corresponding to 90 BPM. A sawtooth waveform was identified in melodic sections.</td><td>Measurement/reconstruction of the reference audio. For percussion, sawtooth is an assumption.</td></tr>
+            <tr><td>INFERRED</td><td>The notes were manually defined in the tables; layer names and arrangement suggest musical intent and a phonk aesthetic.</td><td>Interpretation of the arrangement and code, not something the formulas alone prove.</td></tr>
+            <tr><td>ESTIMATED</td><td>Relative volumes, saturation and mixing parameters.</td><td>Not specified by the video; chosen to make the reconstruction balanced.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>What y(x) means</h3>
+        <p><code>y(x)</code> is not the sound waveform. It is the note pitch in semitones over time <code>x</code>. The conversion used is:</p>
+        <div class="aura-method-formula"><code>f = 440 · 2^((y − 12)/12) Hz</code></div>
+        <p>Therefore, <code>y = 12</code> corresponds to 440 Hz. The waveform is created later, when frequency is converted into audio samples.</p>
+        <h3>Phase and waveform</h3>
+        <div class="aura-method-formula"><code>phase[n] = phase[n−1] + f[n]/44100</code><br><code>sample = 2 · frac(phase) − 1</code></div>
+        <p>The voices are summed. This expression produces an ideal sawtooth; the code applies a polyBLEP correction to reduce aliasing at discontinuities. This does not mean every layer has the same measured timbre.</p>
+        <h3>Time variables</h3>
+        <div class="aura-method-formula"><code>t = x − 4</code><br><code>τ = t mod 4</code><br><code>b = ⌊t/4⌋ mod 4</code></div>
+        <p><code>t</code> begins after the intro; <code>τ</code> indicates the position within a bar; <code>b</code> selects one of the four bars in the sequence.</p>
+      </article>
+
+      <article class="aura-method-block">
+        <h2>3. The six layers</h2>
+        <p>Blocks 1/7 through 6/7 isolate each function. Block 7/7 sums the voices into the complete passage.</p>
+        <h3>1 — Intro (yellow), 0 ≤ x &lt; 3.95</h3>
+        <div class="aura-method-formula"><code>y₁ = 11 − 6.3/(1 + e^(6.7(x−0.56))) + 15e^(−17x) + 1.4e^(−400(x−0.33)²)</code></div>
+        <ul><li>The value 11 leads to the final note G#4, approximately 415 Hz, under the stated conversion.</li><li>The logistic term creates the gradual rise (portamento).</li><li><code>15e^(−17x)</code> creates the fast attack drop.</li><li>The Gaussian adds a small variation around <code>x = 0.33</code>.</li></ul>
+
+        <h3>2 — Chords (green)</h3>
+        <div class="aura-method-formula"><code>y₂ = K[b,k] + 5e^(−30u) + h, with h ∈ {0, 7, 12}</code></div>
+        <p><code>h</code> represents the root, fifth and octave. Attack markers are <code>s = (0, ¾, 3/2, 5/2, 3, 7/2, 4)</code>, with <code>u = τ − s[k]</code>. The note lasts <code>min(0.9; s[k+1] − s[k] − 0.04)</code>; the exponential term adds a five-semitone transient at the attack.</p>
+        <p>The <code>K</code> matrix used in the script is:</p>
+        <div class="aura-method-formula"><code>[10,10,10,10,10,5]<br>[6,6,6,6,13,13]<br>[11,11,11,11,11,6]<br>[5,5,5,5,13,11]</code></div>
+
+        <h3>3 — Melody (purple)</h3>
+        <div class="aura-method-formula"><code>y₃ = M[b, ⌊4τ⌋] + 12 · [t &lt; 16]</code></div>
+        <p>There are 16 positions per bar. A dot in <code>M</code> means silence. The bracketed term is either 1 or 0: during the first half of the passage, it shifts the melody one octave up.</p>
+
+        <h3>4 — Bass / 808 (blue)</h3>
+        <p>Before <code>t = 15</code>, the bass uses long notes from table <code>L</code>:</p>
+        <div class="aura-method-formula"><code>y₄ = L[b, ⌊2τ⌋]</code></div>
+        <p>From <code>t = 16</code> onward, with <code>v = frac(x)</code>, two regions appear:</p>
+        <div class="aura-method-formula"><code>v &lt; 0.27: 30e^(−12v) + 24e^(−40v) − 30</code><br><code>v ≥ 0.3: d[b] + 12 · [⌊4τ⌋ = 9, t &lt; 28] + 1.5 sin(76πx)</code></div>
+        <p>The first region drops in pitch like a kick drum. In the second, <code>d = (−26, −30, −25, −31)</code> defines the low register; the sine term creates a fast oscillation that sounds like a growl rather than a slow vibrato.</p>
+        <p>Between <code>t = 16</code> and <code>t = 30.75</code>, the bass is muted during impacts at <code>c = (0, 3.5, 4, 8, 11.75, 12, 14)</code>. Durations are 0.3 units except the last, which lasts 0.6. This imitates sidechain compression.</p>
+
+        <h3>5 — Impacts (red)</h3>
+        <div class="aura-method-formula"><code>y₅ = 47e^(−22w) − 23 + 9e^(−12w) sin(320πx)</code><br><code>w = x − 20 − c[j]</code></div>
+        <p>The pitch envelope falls from approximately 880 Hz to 58 Hz. The modulation in the script is around 240 Hz and makes the attack rougher. The event sequence is <code>c = (−1, −¼, 0, 3½, 4, 8, 11¾, 12, 14, 14¾, 15, 15¾)</code>.</p>
+
+        <h3>6 — Percussion (orange), t ≥ 16</h3>
+        <div class="aura-method-formula"><code>0.06 ≤ frac(t) &lt; 0.27: y₆ = 9.7 + 90 · frac(t)²</code><br><code>0.5 ≤ frac(t) &lt; 0.72: y₆ = 38 + 9 sin(700πt)</code></div>
+        <p>The first interval creates a fast pitch rise. The second introduces modulation around 525 Hz, in a pitch region near 1.98 kHz, producing a metallic offbeat timbre.</p>
+      </article>
+
+      <article class="aura-method-block">
+        <h2>4. Failures and limitations</h2>
+        <ul>
+          <li>The formulas alone do not reproduce the audio: the unit of <code>y</code>, tempo, timbre, levels and mixing are also needed.</li>
+          <li>A significant amount of the composition is contained in manually entered tables. Saying that “one equation makes the music” oversimplifies the process.</li>
+          <li>The reconstruction was described as spectrally very close, with correlations of 0.97, 0.97 and 0.92 in the three analyzed sections. Spectral correlation does not prove identical timbre.</li>
+          <li>The isolated previews from 1/7 to 6/7 were not compared; the stated evaluation refers to the complete passage.</li>
+        </ul>
+        <div class="aura-method-note"><strong>Difference from the current AURA player:</strong> the home-page player is configured for 84 BPM and synthesizes notes with Web Audio <code>triangle</code> and <code>sine</code> oscillators. The reconstruction on this page uses 90 BPM and a polyBLEP sawtooth renderer in Python. These are different implementations; the reconstruction's parameters should not be attributed to the current player.</div>
+      </article>
+
+      <article class="aura-method-block">
+        <h2>5. Python code (NumPy + SciPy)</h2>
+        <p>The file below implements the six-layer reconstruction. It writes <code>reconstrucao.wav</code> locally; that file is not uploaded or played by this website.</p>
+        <details class="aura-method-code-details" open>
+          <summary>Show / hide the complete code</summary>
+          <pre><code id="aura-python-source">Loading source code…</code></pre>
+        </details>
+        <a class="button button-secondary aura-method-download" href="/assets/docs/aura-audio-reconstruction.py" download><i class="fa-solid fa-download" aria-hidden="true"></i> Download Python source</a>
+      </article>
+
+      <article class="aura-method-block">
+        <h2>6. External reference</h2>
+        <p>The shared material below is the contextual reference used for this explanation. Access may depend on the external service's availability and sharing permissions.</p>
+        <a class="aura-method-source" href="https://claude.ai/share/2be9b24a-be97-49c5-a3d6-b4edda160244" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open the shared Claude reference</a>
+      </article>
+      <p class="aura-formula-note">Editorial note: the values and the “measured”, “inferred” or “estimated” classifications reflect the reference analysis presented on this page. They should not be confused with properties automatically verified by the AURA player.</p>
+    </div></section>
+  </main>
+  <footer class="site-footer"><div class="container footer-shell">
+    <div><p class="footer-brand">ErikrafT / AURA</p><p class="footer-copy">Mathematics, sound and creative code — one live experiment.</p></div>
+    <div class="footer-actions"><a class="button button-secondary" href="https://github.com/erikraft/aura" target="_blank" rel="noopener noreferrer">GitHub</a><a class="button button-primary" href="https://www.erikraft.com" target="_blank" rel="noopener noreferrer">ErikrafT.com</a></div>
+  </div><div class="container footer-bottom"><span>© <span id="currentYear"></span> ErikrafT. All rights reserved.</span><div><a href="/en/privacy/">Privacy Policy</a><a href="/en/terms/">Terms of Use</a></div></div></footer>
+  <script src="/js/script.js" defer></script><script src="/js/translations.js" defer></script><script src="/js/site-preferences.js" defer></script>
+  <script>
+    (() => {
+      const code = document.getElementById("aura-python-source");
+      if (!code) return;
+      fetch("/assets/docs/aura-audio-reconstruction.py")
+        .then(response => {
+          if (!response.ok) throw new Error("Could not load source code");
+          return response.text();
+        })
+        .then(source => { code.textContent = source; })
+        .catch(() => { code.textContent = "Could not load the code. Use the button to download the Python file."; });
+    })();
+  </script>
+</body>
+</html>
