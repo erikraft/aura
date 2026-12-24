@@ -66,8 +66,16 @@
     if (analyser && window.AuraAudio.playing) {
       const values = new Uint8Array(analyser.fftSize);
       analyser.getByteTimeDomainData(values);
-      context.strokeStyle = "#d0bea1";
-      context.lineWidth = 2;
+      const liveGradient = context.createLinearGradient(0, 0, width, 0);
+      colors.forEach((color, index) => {
+        liveGradient.addColorStop(index / (colors.length - 1), color);
+      });
+      context.strokeStyle = liveGradient;
+      context.lineWidth = 2.6;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.shadowColor = liveGradient;
+      context.shadowBlur = 10;
       context.beginPath();
       values.forEach((value, i) => {
         const x = i / (values.length - 1) * width;
@@ -76,6 +84,7 @@
         else context.lineTo(x, y);
       });
       context.stroke();
+      context.shadowBlur = 0;
     } else {
       colors.forEach((color, index) => {
         context.beginPath();
