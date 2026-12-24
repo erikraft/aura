@@ -263,7 +263,9 @@
       const frequency = frequencies[bin];
       if (frequency < minFrequency) continue;
       const x = (Math.log10(frequency) - minLog) / (maxLog - minLog) * width;
-      const magnitude = Math.log1p(average[bin] * 1000) / Math.log1p(maxMagnitude * 1000);
+      const magnitude = maxMagnitude > 0
+        ? Math.log1p(average[bin] * 1000) / Math.log1p(maxMagnitude * 1000)
+        : 0;
       const y = height - 8 - magnitude * (height - 24);
       context.moveTo(x, height - 8);
       context.lineTo(x, y);
@@ -299,7 +301,9 @@
       for (let y = 0; y < pixelHeight; y += 1) {
         const bin = Math.min(maxBin, Math.max(0, Math.floor((pixelHeight - 1 - y) / pixelHeight * maxBin)));
         const magnitude = spectrum[frame * bins + bin] || 0;
-        const level = maximum > 0 ? Math.max(0, Math.min(1, Math.log1p(magnitude * 2000) / Math.log1p(maximum * 2000))) : 0;
+        const level = maximum > 0
+          ? Math.max(0, Math.min(1, Math.log1p(magnitude * 2000) / Math.log1p(maximum * 2000)))
+          : 0;
         let left = colorStops[0];
         let right = colorStops[colorStops.length - 1];
         for (let index = 1; index < colorStops.length; index += 1) {
@@ -524,6 +528,7 @@
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = URL.createObjectURL(file);
     $("lab-original-audio").src = state.objectUrl;
+    $("lab-original-audio").load();
     $("lab-file-name").textContent = file.name;
     $("lab-file-meta").textContent = formatBytes(file.size) + " · " + (file.type || t("tipo não identificado", "unknown type"));
     $("lab-analysis-state").textContent = t("● ARQUIVO SELECIONADO", "● FILE SELECTED");
