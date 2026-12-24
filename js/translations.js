@@ -21,7 +21,7 @@
   };
   const dictionaryCache = new Map();
   const textSelector = "h1,h2,h3,h4,p,button,a,label,li,small,summary,dt,dd,legend,th,td,caption,textarea,option,strong,.minecraft-server-kicker, .aura-scroll-hint span, .aura-player-head > span:first-child, .section-label";
-  const translationExcludedSelector = ".lang-switcher,.nav-tech-link,.footer-column,.ek-cookie-banner,.ek-cookie-overlay,.ek-cookie-settings-link,[data-no-i18n]";
+  const translationExcludedSelector = ".lang-switcher,.nav-tech-link,.nav-lab-link,.footer-column,.ek-cookie-banner,.ek-cookie-overlay,.ek-cookie-settings-link,[data-no-i18n]";
   let displayedLocale = null;
 
   function isTranslationExcluded(element) {
@@ -171,10 +171,23 @@
     nav.insertBefore(link, cta || nav.querySelector(".lang-switcher"));
   }
 
+  function addLaboratoryNavigation(locale) {
+    const nav = document.querySelector(".site-nav");
+    if (!nav) return;
+    let link = nav.querySelector(".nav-lab-link");
+    if (!link) {
+      link = document.createElement("a");
+      link.className = "nav-lab-link";
+      nav.insertBefore(link, nav.querySelector(".nav-tech-link") || nav.querySelector(".nav-cta") || nav.querySelector(".lang-switcher"));
+    }
+    link.href = (locale === "en" ? "/en/" : "/br/") + "laboratorio/";
+    link.textContent = locale === "en" ? "Laboratory" : "Laboratório";
+  }
+
   function addFooterColumns(locale) {
  const shell=document.querySelector(".site-footer .footer-shell");if(!shell)return;
  const homePath=location.pathname==="/"||location.pathname==="/index.html"||location.pathname==="/br/"||location.pathname==="/en/";const prefix=locale==="en"?"/en/":"/br/";const homeLink=homePath?"":prefix;
- const groups=[[[locale==="en"?"Listen":"Ouvir",homeLink+"#experiencia"],[locale==="en"?"Equations":"Equações",homeLink+"#equacoes"],[locale==="en"?"About":"Sobre",homeLink+"#sobre"],[locale==="en"?"How the sound is generated":"Como o som é gerado",prefix+"como-o-som-e-gerado/"]],[[locale==="en"?"Privacy Policy":"Política de Privacidade",prefix+"privacy/"],[locale==="en"?"Terms of Use":"Termos de Uso",prefix+"terms/"]],[["Website","https://www.erikraft.com/"],["GitHub","https://github.com/erikraft/aura"],["YouTube","https://www.youtube.com/@ErikrafT"]]];
+ const groups=[[[locale==="en"?"Listen":"Ouvir",homeLink+"#experiencia"],[locale==="en"?"Equations":"Equações",homeLink+"#equacoes"],[locale==="en"?"About":"Sobre",homeLink+"#sobre"],[locale==="en"?"How the sound is generated":"Como o som é gerado",prefix+"como-o-som-e-gerado/"],[locale==="en"?"Laboratory":"Laboratório",prefix+"laboratorio/"]],[[locale==="en"?"Privacy Policy":"Política de Privacidade",prefix+"privacy/"],[locale==="en"?"Terms of Use":"Termos de Uso",prefix+"terms/"]],[["Website","https://www.erikraft.com/"],["GitHub","https://github.com/erikraft/aura"],["YouTube","https://www.youtube.com/@ErikrafT"]]];
  groups.forEach((items,i)=>{let nav=shell.querySelectorAll(".footer-column")[i];if(!nav){nav=document.createElement("nav");nav.className="footer-column";shell.append(nav);}nav.setAttribute("aria-label",languageLabels[locale].footer[i]);let h=nav.querySelector("h2");if(!h){h=document.createElement("h2");nav.append(h);}h.textContent=languageLabels[locale].footer[i];nav.querySelectorAll("a").forEach((a,j)=>{const item=items[j];if(!item)return;a.textContent=item[0];a.href=item[1];if(item[1].startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}else{a.removeAttribute("target");a.removeAttribute("rel");}});items.slice(nav.querySelectorAll("a").length).forEach(([label,href])=>{const a=document.createElement("a");a.href=href;a.textContent=label;if(href.startsWith("https://")){a.target="_blank";a.rel="noopener noreferrer";}nav.append(a);});});
 }
 
@@ -251,6 +264,7 @@
     window.ErikrafTCookieConsent?.refreshLanguage?.();
     buildLanguageDropdowns();
     addPortfolioNavigation(locale);
+    addLaboratoryNavigation(locale);
     updateSharedLabels(locale);
     if (typeof window.refreshMinecraftServerLanguage === "function") {
       window.refreshMinecraftServerLanguage();
@@ -278,6 +292,7 @@
 
     const locale = preference ? await resolvePreference(preference) : getCurrentLocale();
     addPortfolioNavigation(locale);
+    addLaboratoryNavigation(locale);
     addFooterColumns(locale);
     setSelectedOption(locale, preference || locale);
 
