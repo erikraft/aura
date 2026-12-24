@@ -280,8 +280,10 @@
     if (!context) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    const pixelWidth = canvas.width;
+    const pixelHeight = canvas.height;
     context.clearRect(0, 0, width, height);
-    const image = context.createImageData(width, height);
+    const image = context.createImageData(pixelWidth, pixelHeight);
     let maximum = 0;
     for (let index = 0; index < spectrum.length; index += 1) {
       maximum = Math.max(maximum, spectrum[index]);
@@ -292,10 +294,10 @@
       [0, 8, 8, 18], [0.2, 38, 20, 76], [0.45, 104, 38, 118],
       [0.68, 204, 78, 92], [0.86, 246, 166, 78], [1, 255, 242, 190]
     ];
-    for (let x = 0; x < width; x += 1) {
-      const frame = Math.min(frameCount - 1, Math.floor(x / width * frameCount));
-      for (let y = 0; y < height; y += 1) {
-        const bin = Math.min(maxBin, Math.max(0, Math.floor((height - 1 - y) / height * maxBin)));
+    for (let x = 0; x < pixelWidth; x += 1) {
+      const frame = Math.min(frameCount - 1, Math.floor(x / pixelWidth * frameCount));
+      for (let y = 0; y < pixelHeight; y += 1) {
+        const bin = Math.min(maxBin, Math.max(0, Math.floor((pixelHeight - 1 - y) / pixelHeight * maxBin)));
         const magnitude = spectrum[frame * bins + bin] || 0;
         const level = maximum > 0 ? Math.max(0, Math.min(1, Math.log1p(magnitude * 2000) / Math.log1p(maximum * 2000))) : 0;
         let left = colorStops[0];
@@ -308,7 +310,7 @@
           }
         }
         const fraction = (level - left[0]) / Math.max(0.0001, right[0] - left[0]);
-        const offset = (y * width + x) * 4;
+        const offset = (y * pixelWidth + x) * 4;
         image.data[offset] = left[1] + (right[1] - left[1]) * fraction;
         image.data[offset + 1] = left[2] + (right[2] - left[2]) * fraction;
         image.data[offset + 2] = left[3] + (right[3] - left[3]) * fraction;
@@ -497,10 +499,8 @@
   }
 
   async function handleAudioFile(file) {
-    if (!file) return;
+    if (!file || state.processing) return;
     notice($("lab-audio-error"), "");
-    $("lab-audio-results").hidden = true;
-    $("lab-analyze-button").disabled = true;
 
     const extension = getExtension(file.name);
     if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
@@ -518,6 +518,8 @@
       return;
     }
 
+    $("lab-audio-results").hidden = true;
+    $("lab-analyze-button").disabled = true;
     state.file = file;
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = URL.createObjectURL(file);
@@ -762,6 +764,7 @@
       } else if (operator === "%") {
         if (right.value === 0) throw new Error(t("Resto por zero.", "Modulo by zero."));
         value = left.value % right.value;
+        return { value, code: "math.fmod(" + left.code + ", " + right.code + ")" };
       } else {
         if (Math.abs(right.value) > 1000) throw new Error(t("Expoente muito grande.", "Exponent is too large."));
         value = Math.pow(left.value, right.value);
